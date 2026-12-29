@@ -1,0 +1,90 @@
+SPDX-License-Identifier: GPL-3.0-or-later
+Serena+ changes by Matheus Cunha, 2026-12-29
+Use XDG defaults for managed state and per-worktree language server caches.
+
+--- a/src/serena/config/serena_paths.py
++++ b/src/serena/config/serena_paths.py
+@@ -1,9 +1,10 @@
+ """
+ The Serena Model Context Protocol (MCP) Server
+ """
+ # SPDX-License-Identifier: GPL-3.0-or-later
++# Modified by Matheus Cunha for Serena+ on 2026-12-29.
+
+ import os
+ from datetime import datetime
+ from pathlib import Path
+
+@@ -27,10 +28,14 @@
+     Provides paths to various Serena-related directories and files.
+     """
+
+     def __init__(self) -> None:
+         home_dir = os.getenv("SERENA_HOME")
++        if os.environ.get("SERENA_CONFIG_FILE"):
++            from serena_plus.storage import runtime_home
++
++            home_dir = str(runtime_home())
+         if home_dir is None or home_dir.strip() == "":
+             home_dir = str(Path.home() / SERENA_MANAGED_DIR_NAME)
+         else:
+             home_dir = home_dir.strip()
+         self.resources_dir: str = RESOURCES_DIR
+--- a/src/serena/hooks.py
++++ b/src/serena/hooks.py
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: GPL-3.0-or-later
++# Modified by Matheus Cunha for Serena+ on 2026-12-29.
+
+ import json
+ import os
+ import pickle
+ import re
+@@ -19,10 +20,16 @@
+ from serena.generated.tool_capabilities import EDIT_CAPABLE_TOOL_NAMES
+ from serena.util.cli_util import AutoRegisteringGroup
+
+ # copied from serena_config.py, we don't want to import anything here to keep the hook commands fast
+ serena_home_dir = os.getenv("SERENA_HOME", "").strip() or str(Path.home() / ".serena")
++
++
++if os.environ.get("SERENA_CONFIG_FILE"):
++    from serena_plus.storage import runtime_home
++
++    serena_home_dir = str(runtime_home())
+
+
+ class HookClient(Enum):
+     """The client application that triggered the hook."""
+
+--- a/src/serena/project.py
++++ b/src/serena/project.py
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: GPL-3.0-or-later
++# Modified by Matheus Cunha for Serena+ on 2026-12-29.
+
+ import logging
+ import os
+ import threading
+ from collections.abc import Callable
+@@ -732,14 +733,19 @@
+                 else:
+                     log.warning(
+                         f"Project path {self.project_root} is not trusted, ignoring LS-specific settings from project configuration. "
+                         "To trust the project, modify the trusted path patterns in the global configuration."
+                     )
++            data_path = self._serena_data_folder
++            if self.serena_config._managed_state:
++                from serena_plus.storage import project_cache
++
++                data_path = project_cache(self.project_root)
+             factory = LanguageServerFactory(
+                 project_root=self.project_root,
+                 project_config=self.project_config,
+-                project_data_path=self._serena_data_folder,
++                project_data_path=data_path,
+                 encoding=self.project_config.encoding,
+                 ignored_patterns=self._ignored_patterns,
+                 ls_timeout=ls_timeout,
+                 ls_specific_settings=ls_specific_settings,
+                 trace_lsp_communication=self.serena_config.trace_lsp_communication,

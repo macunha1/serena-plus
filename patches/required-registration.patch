@@ -1,0 +1,24 @@
+SPDX-License-Identifier: GPL-3.0-or-later
+Serena+ changes by Matheus Cunha, 2026-12-29
+Verify required commands in the same process that handles the CLI request.
+
+--- a/src/serena/cli.py
++++ b/src/serena/cli.py
+@@ -213,10 +213,17 @@
+                 is_eager=True,
+                 callback=self._print_version,
+                 help="Show the version and exit.",
+             )
+         )
++
++    def invoke(self, ctx: click.Context) -> Any:
++        if os.environ.get("SERENA_LANGUAGE_SERVERS"):
++            from serena_plus.servers import require_registration
++
++            require_registration()
++        return super().invoke(ctx)
+
+     @staticmethod
+     def _print_version(ctx: click.Context, _param: click.Parameter, value: bool) -> None:
+         """Print version string and exit if the flag is set."""
+         if not value:

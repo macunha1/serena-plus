@@ -1,0 +1,11 @@
+# Serena+ keeps registrations and the project server credential in private storage.
+projects: []
+trusted_project_path_patterns: []
+project_serena_folder_location: "$projectDir/.dev/serena"
+agent_interface: REPL
+included_apis: [lsp]
+excluded_apis: [mem, shell, fs]
+web_dashboard: false
+web_dashboard_open_on_launch: false
+gui_log_window: false
+tool_timeout: 30

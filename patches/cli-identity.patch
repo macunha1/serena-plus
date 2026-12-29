@@ -1,0 +1,27 @@
+SPDX-License-Identifier: GPL-3.0-or-later
+Serena+ changes by Matheus Cunha, 2026-12-29
+Identify the installed distribution and keep the upstream version visible.
+
+--- a/src/serena/cli.py
++++ b/src/serena/cli.py
+@@ -14,4 +14,5 @@
+ from collections.abc import Iterator, Sequence
+ from contextlib import contextmanager
++from importlib.metadata import version
+ from logging import Logger
+ from pathlib import Path
+@@ -200,6 +201,5 @@
+         super().__init__(
+-            name="serena",
+-            help="Main serena CLI commands. "
+-            "Note that you also have access to `serena-hooks` CLI commands which are kept under "
+-            "that separate entrypoint for performance reasons, see `serena-hooks --help`. You can run `<command> --help` for more info on each command.",
++            name="serena-plus",
++            help="Serena+ commands. Run `serena-plus-hooks --help` for hooks "
++            "or `serena-plus <command> --help` for details.",
+         )
+@@ -230,3 +230,3 @@
+             return
+-        click.echo(f"Serena {serena_version()}")
++        click.echo(f"Serena+ {version('serena-plus')} (Serena {serena_version()})")
+         ctx.exit()

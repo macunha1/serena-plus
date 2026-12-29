@@ -1,0 +1,12 @@
+.devenv/
+.direnv/
+.venv/
+.dev/serena/
+.serena/
+.ruff_cache/
+.pytest_cache/
+__pycache__/
+build/
+dist/
+result
+result-*

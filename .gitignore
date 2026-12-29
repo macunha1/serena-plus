@@ -1,0 +1,15 @@
+/.devenv/
+/.direnv/
+/.venv/
+/dist/
+/build/
+/result
+/result-*
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+/.dev/serena/*
+!/.dev/serena/project.yml
+/.serena/

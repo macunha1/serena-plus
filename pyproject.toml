@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "serena-plus-plugin"
+version = "0.1.0"
+description = "Run externally managed language servers with Serena's SolidLSP backend"
+readme = "docs/plugin.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Matheus Cunha" }]
+requires-python = ">=3.11,<3.15"
+dependencies = ["serena-agent==2.1.0"]
+
+[project.urls]
+Repository = "https://github.com/macunha1/serena-plus"
+Documentation = "https://github.com/macunha1/serena-plus/blob/main/docs/language-servers.md"
+Issues = "https://github.com/macunha1/serena-plus/issues"
+
+[project.entry-points."solidlsp.language_server_registration"]
+serena-plus = "serena_plus.servers:register"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/serena_plus"]
+exclude = ["/src/serena_plus/storage.py"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/serena_plus/__init__.py", "/src/serena_plus/servers.py", "/docs/plugin.md", "/LICENSE", "/pyproject.toml"]
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+testpaths = ["tests"]
+markers = ["application: requires the patched Serena+ application"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+extend-select = ["I"]
