@@ -44,6 +44,14 @@ def test_disabled_servers_cannot_fall_back_to_another_implementation(tmp_path):
         disabled.get_ls_class()(LanguageServerConfig(disabled), str(tmp_path), None)
 
 
+def test_empty_manifest_disables_every_registered_server():
+    registry = LanguageServerRegistry.get_instance()
+    keys = {server.get_key() for server in registry.iter_registered_ls_ids()}
+    registrations = managed.register_servers({})
+    assert registrations == dict.fromkeys(keys, managed.DisabledLanguageServer)
+    assert all(server.get_priority() == 0 for server in registry.iter_registered_ls_ids())
+
+
 def test_builtin_adapter_preserves_language_behavior_and_exact_command(tmp_path):
     from solidlsp.language_servers.gopls import Gopls
 
@@ -69,8 +77,22 @@ def test_builtin_constructors_keep_managed_commands_without_installers(tmp_path,
 
 
 def test_helm_matches_templates_without_claiming_plain_kubernetes_yaml():
-    matcher = managed.PatternFilenameMatcher([".tpl", ".yaml", ".yml"], r"(^|/)templates/.*\.(yaml|yml)$|\.tpl$")
-    assert matcher.is_relevant_filename("/repo/charts/app/templates/deployment.yaml")
+    managed.register_servers(
+        {
+            "helm": {
+                "adapter": "generic",
+                "command": [sys.executable],
+                "languageId": "helm",
+                "extensions": [".tpl", ".yaml", ".yml"],
+                "filenamePattern": r"(^|/)templates/.*\.(yaml|yml)$|\.tpl$",
+                "priority": 0,
+            }
+        }
+    )
+    server = LanguageServerRegistry.get_instance().resolve("helm")
+    assert server.get_priority() == 0
+    matcher = server.get_source_fn_matcher()
+    assert matcher.is_relevant_filename(fn="/repo/charts/app/templates/deployment.yaml")
     assert matcher.is_relevant_filename("/repo/charts/app/templates/_helpers.tpl")
     assert not matcher.is_relevant_filename("/repo/kubernetes/deployment.yaml")
     assert not matcher.is_relevant_filename("/repo/charts/app/values.yaml")
@@ -133,14 +155,27 @@ def test_default_mutable_configuration_still_persists(tmp_path, monkeypatch):
     assert configuration.stat().st_mode & 0o777 == 0o600
 
 
-def test_invalid_manifest_does_not_partially_change_the_registry():
+@pytest.mark.parametrize(
+    "invalid, message",
+    [
+        ({"command": ["/nonexistent/gopls"]}, "executable absolute command"),
+        ({"adapter": ["generic"]}, "Unknown adapter"),
+        ({"languageId": "  "}, "Missing languageId"),
+        ({"priority": True}, "integer priority"),
+        ({"extensions": [".py", 1]}, "file extensions"),
+        ({"filenamePattern": False}, "filenamePattern"),
+        ({"filenamePattern": "["}, "filenamePattern"),
+        ({"adapter": "builtin"}, "Unknown built-in server"),
+    ],
+)
+def test_invalid_manifest_does_not_partially_change_the_registry(invalid, message):
     registry = LanguageServerRegistry.get_instance()
     original = {server.get_key(): server.get_ls_class() for server in registry.iter_registered_ls_ids()}
-    with pytest.raises(ValueError, match="executable absolute command"):
+    with pytest.raises(ValueError, match=message):
         managed.register_servers(
             {
                 "python": python_server([sys.executable]),
-                "go": {"adapter": "builtin", "command": ["/nonexistent/gopls"], "languageId": "go"},
+                "unknown_server": python_server([sys.executable]) | invalid,
             }
         )
     assert {server.get_key(): server.get_ls_class() for server in registry.iter_registered_ls_ids()} == original

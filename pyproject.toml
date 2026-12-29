@@ -21,12 +21,20 @@ Issues = "https://github.com/macunha1/serena-plus/issues"
 [project.entry-points."solidlsp.language_server_registration"]
 serena-plus = "serena_plus.servers:register"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/serena_plus"]
+[tool.hatch.build]
 exclude = ["/src/serena_plus/storage.py"]
 
+[tool.hatch.build.targets.wheel]
+packages = ["src/serena_plus"]
+
 [tool.hatch.build.targets.sdist]
-include = ["/src/serena_plus/__init__.py", "/src/serena_plus/servers.py", "/docs/plugin.md", "/LICENSE", "/pyproject.toml"]
+include = ["/src/serena_plus/*.py", "/docs/plugin.md", "/LICENSE", "/pyproject.toml"]
+
+[tool.ty.environment]
+python-version = "3.11"
+
+[tool.ty.src]
+include = ["src", "scripts"]
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib"

@@ -87,6 +87,11 @@ a Python regular expression. For example, `"(^|/)templates/.*[.]yaml$"`
 limits YAML files to template directories. An integer `priority` changes
 auto-detection. Zero reserves the server for explicit selection.
 
+Serena+ validates the whole manifest before changing the registry. A malformed
+command, an unknown built-in key or an invalid regular expression stops
+registration. Use a string for `filenamePattern` and an integer for `priority`.
+Boolean values are invalid for both fields.
+
 Set `ls_specific_settings.<key>.initializationOptions` in the global YAML for
 generic initialization options. The generic adapter answers configuration
 requests from `ls_specific_settings.<key>.workspace_settings`. Project-local

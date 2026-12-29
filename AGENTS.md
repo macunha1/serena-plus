@@ -7,6 +7,12 @@ Keep the SolidLSP plugin usable with the unmodified host. Put application
 changes in focused patches against the revision pinned by the flake.
 Run the [development checks](docs/development.md) after changing either side.
 
+Keep Nix inputs in `flake.lock` and the local and CI task graph in
+[`devenv.nix`](devenv.nix). Put GitHub build steps under
+[`.dev/ci/github`](.dev/ci/github/). Keep workflow discovery, job permissions
+and publishing in `.github/workflows/release.yml`. Publishing jobs consume
+the verified artifact without rebuilding it or checking out the repository.
+
 Release both distributions from this checkout at the version in
 `pyproject.toml`. Keep the application self-contained and test the standalone
 plugin against its PyPI host. Run the [release checks](docs/releases.md)

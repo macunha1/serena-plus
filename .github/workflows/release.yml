@@ -17,33 +17,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - uses: ./.dev/ci/github/build
         with:
-          install_url: https://releases.nixos.org/nix/nix-2.34.9/install
-          install_sha256: a03ce2e9eaf4ea1560260b9a93e311dbaf589d28fb5c9318f8d9e768ee6339d8
-          extra_nix_config: |
-            accept-flake-config = true
-      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
-        with:
-          primary-key: >-
-            nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/release.yml') }}-${{
-            hashFiles('flake.lock', '*.nix', 'nix/*.nix') }}
-          restore-prefixes-first-match: >-
-            nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/release.yml') }}-
-          gc-max-store-size-linux: 3G
-      - name: Test the application and the plugin
-        id: build
-        env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          nix develop --profile "${RUNNER_TEMP}/nix-devenv" --impure --no-update-lock-file \
-            --command devenv tasks run plus:release
-          printf 'directory=%s\n' "$(realpath result-dist)" >> "${GITHUB_OUTPUT}"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: distributions
-          path: ${{ steps.build.outputs.directory }}
-          if-no-files-found: error
+          release-tag: ${{ github.event.release.tag_name }}
 
   github:
     if: github.event_name == 'release'

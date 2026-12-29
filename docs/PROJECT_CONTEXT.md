@@ -17,11 +17,12 @@ See the [README](../README.md) for installation and
    selects the portable keys `python` and `nix`.
 2. SolidLSP discovers the `solidlsp.language_server_registration` entry
    point in [package metadata](../pyproject.toml). It calls `register` in
-   [servers.py](../src/serena_plus/servers.py), which reads the manifest
-   and passes it to `register_servers`.
-3. `register_servers` prepares the entire allowlist before mutating the
-   registry. Built-in adapters keep their language-specific behavior.
-   Generic adapters provide standard LSP initialization. Both launch the
+   [servers.py](../src/serena_plus/servers.py), which reads the JSON file.
+3. `register_servers` calls [parse_manifest](../src/serena_plus/manifest.py)
+   to validate the commands and compile the filename patterns. It prepares
+   every adapter before changing the registry. Built-in adapters keep
+   their language-specific behavior. Generic adapters provide standard
+   LSP initialization. Both launch the
    supplied argument vector. Omitted built-ins cannot invoke an installer.
    An empty object disables all built-ins.
 4. When a manifest is set, the [patched CLI](../patches/required-registration.patch)
@@ -35,7 +36,8 @@ and look up callers of `register_servers`. Check the results against Serena
 references in `servers.py` and [test_servers.py](../tests/test_servers.py).
 The call from `register` is visible in Python. The link from the host to
 `register` is in package metadata. The [wheel check](../nix/check-wheel.nix)
-exercises that link on an unmodified host. CodeGraphContext is a development
+and the [installed package check](../scripts/check_installation.py) exercise
+that link on an unmodified host. CodeGraphContext is a development
 tool and runs independently of Serena+.
 
 ## From global settings to worktree data
@@ -79,7 +81,9 @@ from the same registration code.
   reports both the distribution version and the upstream version.
 
 Install the two distributions in separate environments. Both supply the
-same Python module and entry point. The [release workflow](../.github/workflows/release.yml)
-uses the same tested wheels and source archives for GitHub Releases and
-PyPI. See the [release checks](releases.md), [distribution notices](../COPYING.md) and
+same Python module and entry point. The [GitHub build action](../.dev/ci/github/build/action.yml)
+runs `plus:release` from [devenv.nix](../devenv.nix). The
+[release workflow](../.github/workflows/release.yml) uses the same tested
+wheels and source archives for GitHub Releases and PyPI. See the
+[release checks](releases.md), [distribution notices](../COPYING.md) and
 [upstream update steps](development.md#update-serena) when changing the pin.

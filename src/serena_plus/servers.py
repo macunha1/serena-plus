@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 from solidlsp.dependency_provider import LanguageServerDependencyProvider
@@ -12,39 +13,45 @@ from solidlsp.ls import SolidLanguageServer
 from solidlsp.ls_config import (
     ExternalLanguageServerId,
     FilenameMatcher,
+    LanguageServerConfig,
+    LanguageServerIdLike,
     LanguageServerRegistry,
 )
 from solidlsp.lsp_protocol_handler.server import ProcessLaunchInfo
+from solidlsp.settings import SolidLSPSettings
+
+from serena_plus.manifest import ServerSpec, parse_manifest
 
 
 class ManagedDependencyProvider(LanguageServerDependencyProvider):
-    def __init__(self, command):
+    def __init__(self, command: tuple[str, ...]) -> None:
         self.command = command
 
-    def create_launch_command(self):
+    def create_launch_command(self) -> list[str]:
         return list(self.command)
 
 
 class ManagedCommand:
     """Keep upstream language behavior while bypassing its dependency installers."""
 
-    managed_command = ()
+    managed_command: tuple[str, ...]
+    repository_root_path: str
 
-    def _create_dependency_provider(self):
+    def _create_dependency_provider(self) -> ManagedDependencyProvider:
         return ManagedDependencyProvider(self.managed_command)
 
-    def _get_process_launch_info(self):
+    def _get_process_launch_info(self) -> ProcessLaunchInfo:
         return ProcessLaunchInfo(cmd=list(self.managed_command), cwd=self.repository_root_path)
 
     @classmethod
-    def _setup_runtime_dependencies(cls, *args, **kwargs):
+    def _setup_runtime_dependencies(cls, *args: object, **kwargs: object) -> str:
         return cls.managed_command[0]
 
     @classmethod
-    def _setup_runtime_dependency(cls, *args, **kwargs):
+    def _setup_runtime_dependency(cls, *args: object, **kwargs: object) -> str:
         return cls.managed_command[0]
 
-    def install_dependencies(self):
+    def install_dependencies(self) -> None:
         # The deployment supplies the complete command and its dependencies.
         return None
 
@@ -52,10 +59,12 @@ class ManagedCommand:
 class StandardLanguageServer(SolidLanguageServer):
     """Standard LSP initialization for servers without an upstream adapter."""
 
-    managed_command = ()
-    managed_language_id = ""
+    managed_command: tuple[str, ...]
+    managed_language_id: str
 
-    def __init__(self, config, repository_root_path, solidlsp_settings):
+    def __init__(
+        self, config: LanguageServerConfig, repository_root_path: str, solidlsp_settings: SolidLSPSettings
+    ) -> None:
         super().__init__(
             config,
             repository_root_path,
@@ -64,7 +73,7 @@ class StandardLanguageServer(SolidLanguageServer):
             solidlsp_settings,
         )
 
-    def _create_base_initialize_params(self):
+    def _create_base_initialize_params(self) -> dict[str, object]:
         return {
             "capabilities": {
                 "workspace": {"configuration": True, "workspaceFolders": True},
@@ -79,7 +88,7 @@ class StandardLanguageServer(SolidLanguageServer):
             "initializationOptions": self._custom_settings.get("initializationOptions", {}),
         }
 
-    def _start_server(self):
+    def _start_server(self) -> None:
         def configuration(params):
             settings = self._custom_settings.get("workspace_settings", {})
             return [settings.get(item.get("section"), settings) for item in params.get("items", [])]
@@ -97,7 +106,9 @@ class StandardLanguageServer(SolidLanguageServer):
 
 
 class DisabledLanguageServer(StandardLanguageServer):
-    def __init__(self, config, repository_root_path, solidlsp_settings):
+    def __init__(
+        self, config: LanguageServerConfig, repository_root_path: str, solidlsp_settings: SolidLSPSettings
+    ) -> None:
         raise RuntimeError(
             f"Language server '{config.ls_id.get_key()}' is disabled. "
             "Add it to SERENA_LANGUAGE_SERVERS. No fallback server will be installed."
@@ -105,83 +116,59 @@ class DisabledLanguageServer(StandardLanguageServer):
 
 
 class PatternFilenameMatcher(FilenameMatcher):
-    def __init__(self, extensions, pattern):
+    def __init__(self, extensions: Sequence[str], pattern: str | re.Pattern[str]) -> None:
         super().__init__(*extensions)
         self.pattern = re.compile(pattern)
 
-    def is_relevant_filename(self, filename):
-        normalized = filename.replace(os.sep, "/")
-        return super().is_relevant_filename(filename) and bool(self.pattern.search(normalized))
+    def is_relevant_filename(self, fn: str) -> bool:
+        normalized = fn.replace(os.sep, "/")
+        return super().is_relevant_filename(fn) and bool(self.pattern.search(normalized))
 
 
-def register_servers(servers: dict) -> dict[str, type]:
+def _registration(key: str, spec: ServerSpec, original: dict[str, LanguageServerIdLike]) -> ExternalLanguageServerId:
+    if spec.adapter == "generic":
+        base = StandardLanguageServer
+        if spec.filename_pattern is None:
+            matcher = FilenameMatcher(*spec.extensions)
+        else:
+            matcher = PatternFilenameMatcher(spec.extensions, spec.filename_pattern)
+        priority = 2
+    else:
+        if key not in original:
+            raise ValueError(f"Unknown built-in server '{key}'")
+        builtin = original[key]
+        base = builtin.get_ls_class()
+        matcher = builtin.get_source_fn_matcher()
+        priority = builtin.get_priority()
+
+    implementation = type(
+        f"Managed_{key}",
+        (ManagedCommand, base),
+        {"managed_command": spec.command, "managed_language_id": spec.language_id},
+    )
+    if spec.priority is not None:
+        priority = spec.priority
+    return ExternalLanguageServerId(key, matcher, implementation, priority=priority)
+
+
+def register_servers(servers: object) -> dict[str, type[SolidLanguageServer]]:
     """Prepare the complete replacement set before changing any registry entry."""
-    if not isinstance(servers, dict):
-        raise TypeError("Expected a JSON object keyed by language server name")
+    specs = parse_manifest(servers)
     registry = LanguageServerRegistry.get_instance()
     original = {server.get_key(): server for server in registry.iter_registered_ls_ids()}
-    registrations = []
-    for key, server in original.items():
-        if key not in servers:
-            registrations.append(
-                ExternalLanguageServerId(key, server.get_source_fn_matcher(), DisabledLanguageServer, priority=0)
-            )
-    for key, spec in servers.items():
-        if not isinstance(key, str) or not key.strip():
-            raise ValueError("A language server needs a nonempty key")
-        if not isinstance(spec, dict):
-            raise TypeError(f"Expected a server definition for '{key}'")
-        if not isinstance(spec.get("languageId"), str) or not spec["languageId"].strip():
-            raise ValueError(f"Missing languageId for '{key}'")
-        if spec.get("priority") is not None and type(spec["priority"]) is not int:
-            raise ValueError(f"Expected an integer priority for '{key}'")
-        command = spec["command"]
-        if (
-            not isinstance(command, list)
-            or not command
-            or not all(isinstance(arg, str) and "\0" not in arg for arg in command)
-            or not Path(command[0]).is_absolute()
-            or not Path(command[0]).is_file()
-            or not os.access(command[0], os.X_OK)
-        ):
-            raise ValueError(f"Managed server '{key}' requires an executable absolute command")
-        if spec["adapter"] not in {"builtin", "generic"}:
-            raise ValueError(f"Unknown adapter for '{key}'")
-        if spec["adapter"] == "generic":
-            extensions = spec.get("extensions")
-            if (
-                not isinstance(extensions, list)
-                or not extensions
-                or not all(isinstance(ext, str) and ext for ext in extensions)
-            ):
-                raise ValueError(f"Generic server '{key}' requires file extensions")
-            base = StandardLanguageServer
-            matcher = FilenameMatcher(*spec["extensions"])
-            if spec.get("filenamePattern"):
-                matcher = PatternFilenameMatcher(spec["extensions"], spec["filenamePattern"])
-            priority = 2
-        else:
-            if key not in original:
-                raise ValueError(f"Unknown built-in server '{key}'")
-            builtin = original[key]
-            base = builtin.get_ls_class()
-            matcher = builtin.get_source_fn_matcher()
-            priority = builtin.get_priority()
-        if spec.get("priority") is not None:
-            priority = spec["priority"]
-        implementation = type(
-            f"Managed_{key}",
-            (ManagedCommand, base),
-            {"managed_command": tuple(command), "managed_language_id": spec["languageId"]},
-        )
-        registrations.append(ExternalLanguageServerId(key, matcher, implementation, priority=priority))
+    registrations = [
+        ExternalLanguageServerId(key, server.get_source_fn_matcher(), DisabledLanguageServer, priority=0)
+        for key, server in original.items()
+        if key not in specs
+    ]
+    registrations.extend(_registration(key, spec, original) for key, spec in specs.items())
 
     for registration in registrations:
         registry.register(registration, allow_override=True)
     return {entry.get_key(): entry.get_ls_class() for entry in registrations}
 
 
-_registered = {}
+_registered: dict[str, type[SolidLanguageServer]] = {}
 
 
 def register() -> None:

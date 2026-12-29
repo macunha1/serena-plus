@@ -17,18 +17,22 @@ Run the same task as the GitHub runner from the repository root.
 nix develop --impure --no-update-lock-file --command devenv tasks run plus:release
 ```
 
-The task runs [the Nix checks](development.md) and Twine's strict metadata
-checks, then installs each wheel in its own temporary Python environment.
-This last step needs network access
-to resolve dependencies from PyPI as a user would. It exercises the CLI,
-storage and server registration, including a live Zuban request. It cannot
-publish a release.
+The task runs the [development checks](development.md) and Twine's strict
+metadata checks. It verifies the plugin sources in both archive formats,
+then installs each wheel in a fresh environment for each supported Python
+version. The [installation check](../scripts/check_installation.py) exercises
+imports, resources and SolidLSP discovery before pytest is installed.
+The behavior tests cover the CLI, storage and a live Zuban request.
+Running the task locally cannot publish a release.
 
 The [builder](../nix/distributions.nix) runs `uv build` offline for each
 distribution. It builds each wheel from its own source archive. The application
 inherits its Python dependencies from pinned Serena and includes the plugin
 source directly. The Nix launcher installs that application wheel using
-Serena's lock file.
+Serena's lock file. The public installation checks need network access.
+They resolve each wheel's runtime dependencies from PyPI as a user would.
+Only the pytest install uses constraints exported from Serena's locked
+development dependencies. The public resolution can change between runs.
 
 For the files alone, run `nix build --no-update-lock-file --out-link result-dist .#dist`.
 The `serena-plus/` and `serena-plus-plugin/` directories under `result-dist/`
@@ -41,6 +45,23 @@ To try the wheels before uploading them, use separate uv tool environments.
 uv tool install result-dist/serena-plus/*.whl
 uv tool install serena-agent --with result-dist/serena-plus-plugin/*.whl
 ```
+
+## GitHub Actions
+
+[GitHub discovers workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
+in `.github/workflows`. Keep triggers, permissions, job ordering and the
+two Trusted Publisher identities in [release.yml](../.github/workflows/release.yml).
+The [build action](../.dev/ci/github/build/action.yml) runs after checkout.
+It installs Nix, restores the Nix store, runs `plus:release` and uploads
+the complete `result-dist` directory as one `distributions` artifact.
+Publishing jobs download it without checking out or building source.
+
+Update the install action, Nix installer URL and checksum together in the
+build action. Pin external actions to full commit hashes. The store cache
+key includes the runner platform, build action, Nix lock and environment
+files. The runner keeps a profile for the shell and task runner through
+cache cleanup. A cache hit still runs the checks. Hosted runner images
+and PyPI remain external inputs.
 
 ## Configure the first release
 
