@@ -3,6 +3,8 @@
 One version in [pyproject.toml](../pyproject.toml) identifies both distributions.
 The [release workflow](../.github/workflows/release.yml) tests the four files once
 and sends the same files to GitHub Releases and PyPI.
+Push a new signed `v<VERSION>` tag to start publication. GitHub Actions
+creates the release after the checks pass.
 
 | Distribution | Contents | Host |
 | --- | --- | --- |
@@ -48,6 +50,15 @@ uv tool install --python 3.14 serena-agent --with result-dist/serena-plus-plugin
 
 ## GitHub Actions
 
+| Event | What runs |
+| --- | --- |
+| Push to `main`, pull request or manual run | Build, test and upload the `distributions` artifact |
+| Push a new `v*` tag | Check the version, build and test, create the GitHub release and publish both packages to PyPI |
+
+The tag run checks its own commit and publishes its own artifact. You can
+push the branch and tag together without waiting for the branch run.
+Manual runs only verify the build, even when you select a tag.
+
 [GitHub discovers workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
 in `.github/workflows`. Keep triggers, permissions, job ordering and the
 two Trusted Publisher identities in [release.yml](../.github/workflows/release.yml).
@@ -55,6 +66,12 @@ The [build action](../.dev/ci/github/build/action.yml) runs after checkout.
 It installs Nix, restores the Nix store, runs `plus:release` and uploads
 the complete `result-dist` directory as one `distributions` artifact.
 Publishing jobs download it without checking out or building source.
+
+The GitHub job uses [`gh release create --verify-tag`](https://cli.github.com/manual/gh_release_create)
+to attach the four files to a draft before publishing it with generated notes.
+The PyPI jobs depend on this job in the same workflow. A release created
+with [`GITHUB_TOKEN`](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+does not trigger another release workflow.
 
 Update the install action, Nix installer URL and checksum together in the
 build action. Pin external actions to full commit hashes. The store cache
@@ -81,24 +98,24 @@ Pending registrations do not reserve names. The two environments give each
 publishing job access to its own project through OpenID Connect. Keep PyPI
 credentials out of the repository and build jobs.
 
-The workflow attaches assets after publication. It requires a repository
-that allows uploads to published releases. With
-[immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases),
-assets must be added to a draft before publication.
-
 ## Publish a version
 
 1. Set the version in `pyproject.toml`. Review the application pin, plugin
-   dependency, [license notices](../COPYING.md) and local release checks.
-2. Push the release commit and its signed `v<VERSION>` tag. Pushing the tag
-   does not publish the packages. Run [Python distributions](https://github.com/macunha1/serena-plus/actions/workflows/release.yml)
-   manually on the release commit and inspect the `distributions` artifact.
-3. Publish a GitHub release using that tag (for example, `v0.1.1` for `0.1.1`).
-   Publishing a prerelease also triggers PyPI uploads. Use a prerelease
-   version such as `0.1.1rc1` for that case.
-4. The workflow checks the tag, attaches the four files to the GitHub release,
-   then publishes each pair to its PyPI project. Verify both project pages
-   and the GitHub release assets.
+   dependency and [license notices](../COPYING.md). Run the local release checks.
+2. Commit the changes and sign a tag matching that version exactly.
+3. Push the commit and tag. Publication is automatic from here.
+
+These commands release version `0.1.3` after you commit it on `main`.
+
+```sh
+git tag -s v0.1.3 -m "Release Serena+ 0.1.3"
+git push --atomic origin HEAD:refs/heads/main refs/tags/v0.1.3
+```
+
+A version mismatch stops the workflow before either registry receives files.
+A prerelease such as `0.1.3rc1` publishes to PyPI and appears as a prerelease
+on GitHub. To test without publishing, run [Python distributions](https://github.com/macunha1/serena-plus/actions/workflows/release.yml)
+manually.
 
 If one PyPI job fails, correct the publisher configuration and rerun only
 the failed job with the original artifact. If the files need changes,

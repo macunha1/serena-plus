@@ -12,6 +12,8 @@ Keep Nix inputs in `flake.lock` and the local and CI task graph in
 [`.dev/ci/github`](.dev/ci/github/). Keep workflow discovery, job permissions
 and publishing in `.github/workflows/release.yml`. Publishing jobs consume
 the verified artifact without rebuilding it or checking out the repository.
+Keep branch, pull request and manual runs build-only. A new version tag
+creates the GitHub release and publishes to PyPI in the same workflow run.
 
 Release both distributions from this checkout at the version in
 `pyproject.toml`. Keep the application self-contained and test the standalone

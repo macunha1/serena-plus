@@ -3,7 +3,7 @@ description: Bootstrap Nix, verify both distributions and upload the tested file
 
 inputs:
   release-tag:
-    description: Published release tag to check against the package version
+    description: Git tag to check against the package version
     required: false
     default: ""
 

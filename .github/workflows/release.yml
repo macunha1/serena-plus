@@ -1,15 +1,17 @@
 name: Python distributions
 
 on:
+  push:
+    branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
-  release:
-    types: [published]
 
 permissions: {}
 
 jobs:
   build:
+    if: ${{ !github.event.deleted }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -19,10 +21,10 @@ jobs:
           persist-credentials: false
       - uses: ./.dev/ci/github/build
         with:
-          release-tag: ${{ github.event.release.tag_name }}
+          release-tag: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
   github:
-    if: github.event_name == 'release'
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -32,15 +34,18 @@ jobs:
         with:
           name: distributions
           path: dist
-      - name: Attach both wheels and their source archives
+      - name: Create the GitHub release with both wheels and source archives
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "${RELEASE_TAG}" dist/*/*.whl dist/*/*.tar.gz
+        run: |
+          flags=(--verify-tag --generate-notes)
+          if [[ "$GITHUB_REF_NAME" =~ (a|b|rc|\.dev)[0-9]+ ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" dist/*/*.whl dist/*/*.tar.gz
 
   pypi:
-    if: github.event_name == 'release'
     needs: github
     runs-on: ubuntu-24.04
     strategy:
