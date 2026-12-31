@@ -65,8 +65,9 @@ and PyPI remain external inputs.
 
 ## Configure the first release
 
-Create the following GitHub environments and restrict deployments to release
-tags. Configure one [PyPI Trusted Publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
+Create both [GitHub environments](https://github.com/macunha1/serena-plus/settings/environments).
+For each one, choose **Selected branches and tags** and add a **Tag** rule
+for `v*`. Configure one [PyPI Trusted Publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
 per row. Use owner `macunha1`, repository `serena-plus` and workflow filename
 `release.yml` for both.
 
@@ -89,11 +90,12 @@ assets must be added to a draft before publication.
 
 1. Set the version in `pyproject.toml`. Review the application pin, plugin
    dependency, [license notices](../COPYING.md) and local release checks.
-2. Run **Python distributions** manually on the release commit to inspect
-   the `distributions` artifact. Manual runs and pull requests only build and test.
-3. Publish a GitHub release on that commit with the exact tag `v<VERSION>`
-   (for example, `v0.1.0` for `0.1.0`). Publishing a prerelease also triggers
-   PyPI uploads. Use a prerelease version such as `0.1.0rc1` for that case.
+2. Push the release commit and its signed `v<VERSION>` tag. Pushing the tag
+   does not publish the packages. Run [Python distributions](https://github.com/macunha1/serena-plus/actions/workflows/release.yml)
+   manually on the release commit and inspect the `distributions` artifact.
+3. Publish a GitHub release using that tag (for example, `v0.1.1` for `0.1.1`).
+   Publishing a prerelease also triggers PyPI uploads. Use a prerelease
+   version such as `0.1.1rc1` for that case.
 4. The workflow checks the tag, attaches the four files to the GitHub release,
    then publishes each pair to its PyPI project. Verify both project pages
    and the GitHub release assets.
