@@ -76,16 +76,16 @@ to `environment.systemPackages` on NixOS or `home.packages` in Home Manager.
 The package alone uses Serena's writable settings. To include settings and
 server binaries in each generation, follow the [Nix launcher example](examples/launcher.nix).
 
-For a complete NixOS example, see the [original Serena integration in
-`macunha1/configuration.nix`][nixos-serena]. A [workstation enables the module][nixos-host]
-with `modules.agents.mcp.serena.enable = true;`. The module
-[generates the YAML settings and JSON server manifest][nixos-files] and
-[passes both files to the MCP launcher][nixos-launcher].
+For a complete example, see the [Serena+ integration in
+`macunha1/configuration.nix`][nixos-serena]. The [workstation configuration][nixos-host]
+enables the module with `modules.agents.mcp.serena.enable = true;`.
+The module [generates the YAML settings and JSON server manifest][nixos-files]
+and [shares them between the CLI and MCP launcher][nixos-launcher].
 
-[nixos-serena]: https://github.com/macunha1/configuration.nix/blob/2032658c71bb2b30b01f8f799a9a6dc748fe063e/packages/serena/README.md?plain=1#L33-L53
-[nixos-host]: https://github.com/macunha1/configuration.nix/blob/2032658c71bb2b30b01f8f799a9a6dc748fe063e/hosts/workstations/subaru/modules.nix#L4-L15
-[nixos-files]: https://github.com/macunha1/configuration.nix/blob/2032658c71bb2b30b01f8f799a9a6dc748fe063e/modules/agents/mcp/serena.nix#L33-L66
-[nixos-launcher]: https://github.com/macunha1/configuration.nix/blob/2032658c71bb2b30b01f8f799a9a6dc748fe063e/modules/agents/mcp/serena.nix#L85-L103
+[nixos-serena]: https://github.com/macunha1/configuration.nix/blob/2eedd5638c35747745c00dd0bce5a580148a511b/packages/serena/README.md?plain=1#L1-L15
+[nixos-host]: https://github.com/macunha1/configuration.nix/blob/2eedd5638c35747745c00dd0bce5a580148a511b/hosts/workstations/subaru/modules.nix#L4-L15
+[nixos-files]: https://github.com/macunha1/configuration.nix/blob/2eedd5638c35747745c00dd0bce5a580148a511b/modules/agents/mcp/serena.nix#L41-L73
+[nixos-launcher]: https://github.com/macunha1/configuration.nix/blob/2eedd5638c35747745c00dd0bce5a580148a511b/modules/agents/mcp/serena.nix#L92-L125
 
 ## Connect an MCP client
 

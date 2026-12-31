@@ -43,8 +43,8 @@ JSON file through `SERENA_LANGUAGE_SERVERS`. Treat this file as executable
 configuration. Keep it under the control of the person running Serena.
 
 The NixOS configuration in `macunha1/configuration.nix` declares
-[Zuban for Python](https://github.com/macunha1/configuration.nix/blob/2032658c71bb2b30b01f8f799a9a6dc748fe063e/modules/development/python.nix#L138-L150)
-and [nixd for Nix](https://github.com/macunha1/configuration.nix/blob/2032658c71bb2b30b01f8f799a9a6dc748fe063e/modules/development/nix.nix#L23-L32)
+[Zuban for Python](https://github.com/macunha1/configuration.nix/blob/2eedd5638c35747745c00dd0bce5a580148a511b/modules/development/python.nix#L138-L150)
+and [nixd for Nix](https://github.com/macunha1/configuration.nix/blob/2eedd5638c35747745c00dd0bce5a580148a511b/modules/development/nix.nix#L23-L32)
 in separate language modules.
 
 The following manifest registers a new `python_zuban` key
