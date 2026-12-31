@@ -1,35 +1,123 @@
 # Serena+
 
-Roll back a timeout without losing a project registration. Pick the exact
-language server each project runs. Keep generated credentials out of the
-settings you share.
+Version your [Serena](https://github.com/oraios/serena) setup down to the
+exact build of each language server.
 
-Serena+ is an independent extension to [Serena](https://github.com/oraios/serena).
-The application bundles a patched Serena and a SolidLSP plugin. You can also
-use the plugin with upstream Serena. Both read the same language server manifest.
+- **Roll back with Nix.** Pin the CLI, immutable settings and language
+  servers in [one launcher](examples/launcher.nix). If an upgrade breaks
+  Go to Definition, switch to the previous Nix generation and restart
+  Serena+. You keep the projects you registered after the upgrade.
+- **Keep secrets out of your dotfiles with XDG.** Point `SERENA_CONFIG_FILE`
+  at a file in `$XDG_CONFIG_HOME` or the Nix store. In [managed mode](docs/settings.md),
+  local registrations and the generated server credential default to separate
+  private files under `$XDG_STATE_HOME`. Clear one worktree's symbol cache
+  under `$XDG_CACHE_HOME` without touching either file.
+- **Add a language server without waiting for a Serena release.** Point a
+  built-in SolidLSP adapter at your own build of nixd, or register Zuban for
+  Python with [a few lines of JSON](docs/language-servers.md). Your projects
+  can use the same server names across machines.
 
-## Install a Python release
+Serena+ is an independent extension to Serena. The full application bundles
+the [SolidLSP plugin](docs/plugin.md). You can also use the plugin on its
+own with unmodified Serena.
 
-For read-only settings and private runtime state, install the full application.
-Use the second command as the stdio command in your MCP client.
+## Install
+
+Choose one setup. Both distributions support Python 3.11 through 3.14.
+Keep them in separate Python environments because they share files.
+
+### Serena+ with uv
+
+Use the full application for [read-only settings and private state](docs/settings.md).
 
 ```sh
-uv tool install serena-plus
+uv tool install --python 3.14 serena-plus
+```
+
+### Upstream Serena with the plugin
+
+Install Serena and the plugin together with uv.
+
+```sh
+uv tool install --python 3.14 serena-agent --with serena-plus-plugin
+```
+
+If Serena already runs in a virtual environment, activate it and install
+the plugin there instead. This can change the installed version of Serena
+to match the [plugin dependency](pyproject.toml).
+
+```sh
+python -m pip install serena-plus-plugin
+```
+
+### Nix profile
+
+With flakes enabled, install the application in your profile.
+
+```sh
+nix profile add git+https://github.com/macunha1/serena-plus
+```
+
+The Nix package also provides `serena` and `serena-hooks` as aliases for
+`serena-plus` and `serena-plus-hooks`.
+
+### NixOS and Home Manager
+
+Add Serena+ to your flake inputs.
+
+```nix
+inputs.serena-plus.url = "git+https://github.com/macunha1/serena-plus";
+```
+
+With `inputs` and `pkgs` in scope, add
+`inputs.serena-plus.packages.${pkgs.stdenv.hostPlatform.system}.default`
+to `environment.systemPackages` on NixOS or `home.packages` in Home Manager.
+
+The package alone uses Serena's writable settings. To include settings and
+server binaries in each generation, follow the [Nix launcher example](examples/launcher.nix).
+
+For a complete NixOS example, see the [original Serena integration in
+`macunha1/configuration.nix`][nixos-serena]. A [workstation enables the module][nixos-host]
+with `modules.agents.mcp.serena.enable = true;`. The module
+[generates the YAML settings and JSON server manifest][nixos-files] and
+[passes both files to the MCP launcher][nixos-launcher].
+
+[nixos-serena]: https://github.com/macunha1/configuration.nix/blob/2032658c71bb2b30b01f8f799a9a6dc748fe063e/packages/serena/README.md?plain=1#L33-L53
+[nixos-host]: https://github.com/macunha1/configuration.nix/blob/2032658c71bb2b30b01f8f799a9a6dc748fe063e/hosts/workstations/subaru/modules.nix#L4-L15
+[nixos-files]: https://github.com/macunha1/configuration.nix/blob/2032658c71bb2b30b01f8f799a9a6dc748fe063e/modules/agents/mcp/serena.nix#L33-L66
+[nixos-launcher]: https://github.com/macunha1/configuration.nix/blob/2032658c71bb2b30b01f8f799a9a6dc748fe063e/modules/agents/mcp/serena.nix#L85-L103
+
+## Connect an MCP client
+
+Run the command for your client once. For upstream Serena with the plugin,
+replace `serena-plus` with `serena`. Skip this step if your deployment
+already registers Serena.
+
+### Codex
+
+```sh
+codex mcp add serena -- \
+  serena-plus start-mcp-server --project-from-cwd --context codex
+```
+
+### Claude Code
+
+```sh
+claude mcp add --scope user --transport stdio serena -- \
+  serena-plus start-mcp-server --project-from-cwd --context claude-code
+```
+
+### Other stdio clients
+
+Set the server command to the following and start the client in your project.
+
+```sh
 serena-plus start-mcp-server --project-from-cwd --context ide
 ```
 
-To keep upstream Serena and supply your own language servers, install
-the plugin alongside its host in a separate tool environment.
-
-```sh
-uv tool install serena-agent --with serena-plus-plugin
-serena start-mcp-server --project-from-cwd --context ide
-```
-
-The application already includes the plugin. Installing both distributions
-in the same Python environment would give two packages ownership of the
-same files. See the [language server guide](docs/language-servers.md) for
-the manifest format and [release guide](docs/releases.md) for local builds.
+The application and plugin use Serena's default language servers until you set
+`SERENA_LANGUAGE_SERVERS` to the absolute path of a [server manifest](docs/language-servers.md).
+Serena+ keeps its writable settings until you set [`SERENA_CONFIG_FILE`](docs/settings.md).
 
 ## Try it on this checkout
 
@@ -65,13 +153,9 @@ queries for both languages, use the [development checks](docs/development.md).
 | Inspect both Python distributions | `nix build .#dist` | Two wheels and their matching source archives |
 | Try the Python and Nix configuration above | `nix build .#example` | A launcher with the two server packages and settings |
 
-The Nix package also provides `serena` and `serena-hooks` as aliases for
-`serena-plus` and `serena-plus-hooks`.
-Without `SERENA_CONFIG_FILE` or `SERENA_LANGUAGE_SERVERS`, it keeps
-Serena's normal writable configuration and server selection.
-
 - [Install the plugin and add a language server](docs/language-servers.md)
 - [Configure storage, project discovery and trust](docs/settings.md)
+- [Build and test both Python releases](docs/releases.md)
 - [Trace server registration, storage and packaging](docs/PROJECT_CONTEXT.md)
 - [Run the checks and update the upstream revision](docs/development.md)
 

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "serena-plus-plugin"
 version = "0.1.1"
-description = "Run externally managed language servers with Serena's SolidLSP backend"
+description = "Register custom language servers in Serena's SolidLSP from a JSON manifest"
 readme = "docs/plugin.md"
 license = "MIT"
 license-files = ["LICENSE"]

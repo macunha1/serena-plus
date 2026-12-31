@@ -9,7 +9,7 @@ The `serena-plus` application and the Nix example already include the plugin.
 For upstream Serena, install the plugin in Serena's tool environment.
 
 ```sh
-uv tool install serena-agent --with serena-plus-plugin
+uv tool install --python 3.14 serena-agent --with serena-plus-plugin
 ```
 
 To test a local build with the supported upstream release, use a fresh
@@ -42,7 +42,12 @@ Start with the [Nix example](../examples/launcher.nix) or supply your own
 JSON file through `SERENA_LANGUAGE_SERVERS`. Treat this file as executable
 configuration. Keep it under the control of the person running Serena.
 
-For example, the following manifest registers a new `python_zuban` key
+The NixOS configuration in `macunha1/configuration.nix` declares
+[Zuban for Python](https://github.com/macunha1/configuration.nix/blob/2032658c71bb2b30b01f8f799a9a6dc748fe063e/modules/development/python.nix#L138-L150)
+and [nixd for Nix](https://github.com/macunha1/configuration.nix/blob/2032658c71bb2b30b01f8f799a9a6dc748fe063e/modules/development/nix.nix#L23-L32)
+in separate language modules.
+
+The following manifest registers a new `python_zuban` key
 and keeps Serena's built-in Nix adapter. Replace the sample paths with
 absolute paths to your installed executables.
 

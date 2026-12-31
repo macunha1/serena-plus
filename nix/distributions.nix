@@ -16,7 +16,7 @@ let
     inherit (plugin) build-system;
     project = {
       name = "serena-plus";
-      description = "Serena with read-only settings, private runtime state and managed language servers";
+      description = "Serena with immutable settings for Nix, private XDG state and custom language servers";
       readme = "README.md";
       inherit (plugin.project) authors entry-points version;
       urls = plugin.project.urls // {
@@ -74,7 +74,7 @@ let
 in
 {
   inherit appDist;
-  inherit (application.project) name version;
+  inherit (application.project) name version description;
   wheel = runCommand "serena-plus-plugin-wheel" { } ''
     mkdir -p "$out"
     cp ${pluginDist}/*.whl "$out/"

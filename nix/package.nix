@@ -162,7 +162,7 @@ stdenv.mkDerivation (finalAttrs: {
         '';
   };
   meta = {
-    description = "Serena with immutable settings and externally managed language servers";
+    inherit (distributions) description;
     license = lib.licenses.gpl3Plus;
     mainProgram = "serena-plus";
     platforms = lib.platforms.linux ++ lib.platforms.darwin;

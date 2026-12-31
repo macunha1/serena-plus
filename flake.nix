@@ -1,5 +1,5 @@
 {
-  description = "Serena+ code intelligence plugins and managed Serena";
+  description = "Serena+ with immutable Nix settings, private XDG state and custom language servers for SolidLSP";
 
   nixConfig = {
     extra-substituters = [ "https://devenv.cachix.org" ];

@@ -42,8 +42,8 @@ repository root builds only the standalone plugin.
 To try the wheels before uploading them, use separate uv tool environments.
 
 ```sh
-uv tool install result-dist/serena-plus/*.whl
-uv tool install serena-agent --with result-dist/serena-plus-plugin/*.whl
+uv tool install --python 3.14 result-dist/serena-plus/*.whl
+uv tool install --python 3.14 serena-agent --with result-dist/serena-plus-plugin/*.whl
 ```
 
 ## GitHub Actions
